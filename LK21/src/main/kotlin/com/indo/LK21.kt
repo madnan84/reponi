@@ -268,7 +268,7 @@ class LK21 : MainAPI() {
         val plot = buildString {
             if (!rawPlot.isNullOrBlank()) append(rawPlot)
             if (directors.isNotEmpty()) {
-                if (isNotEmpty()) append("\n\n")
+                if (isNotEmpty()) append("\u2028\u2028")
                 append("Sutradara: ${directors.joinToString(", ")}")
             }
         }.ifBlank { null }
