@@ -537,17 +537,24 @@ class LK21 : MainAPI() {
                 if (!srcObj.optBoolean("status", true)) continue
                 val srcUrl = srcObj.optString("url")
                 if (srcUrl.isBlank() || !srcUrl.startsWith("http")) continue
-                val type = srcObj.optString("type")
+                val type = srcObj.optString("type").trim()
                 val q = when {
+                    type.contains("2160") || type.contains("4k", ignoreCase = true) -> Qualities.P2160.value
+                    type.contains("1440") -> Qualities.P1440.value
                     type.contains("1080") -> Qualities.P1080.value
                     type.contains("720") -> Qualities.P720.value
                     type.contains("480") -> Qualities.P480.value
                     type.contains("360") -> Qualities.P360.value
                     else -> Qualities.Unknown.value
                 }
+                val linkName = if (q != Qualities.Unknown.value) {
+                    "Hydrax"
+                } else {
+                    if (type.isNotBlank()) "Hydrax $type" else "Hydrax"
+                }
                 val link = newExtractorLink(
                     "Hydrax",
-                    "Hydrax $type",
+                    linkName,
                     srcUrl,
                     type = ExtractorLinkType.VIDEO
                 ) {
