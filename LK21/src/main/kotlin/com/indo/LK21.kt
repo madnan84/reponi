@@ -1,6 +1,8 @@
 package com.indo
 
 import com.lagradost.cloudstream3.*
+import com.lagradost.cloudstream3.LoadResponse.Companion.addActors
+import com.lagradost.cloudstream3.LoadResponse.Companion.addTrailer
 import com.lagradost.cloudstream3.utils.ExtractorLink
 import com.lagradost.cloudstream3.utils.ExtractorLinkType
 import com.lagradost.cloudstream3.utils.M3u8Helper
@@ -254,8 +256,22 @@ class LK21 : MainAPI() {
                 img.attr("src").ifBlank { img.attr("data-src") }
             }
 
-        val plot = doc.selectFirst("div.synopsis, [itemprop=description]")?.text()?.trim()
+        val rawPlot = doc.selectFirst("div.synopsis, [itemprop=description]")?.text()?.trim()
             ?: doc.selectFirst("meta[property='og:description']")?.attr("content")
+
+        // Sutradara disisipkan di akhir plot
+        val directors = doc.select("div.detail a[href*='/director/']")
+            .map { it.text().trim() }
+            .filter { it.isNotBlank() }
+            .distinct()
+
+        val plot = buildString {
+            if (!rawPlot.isNullOrBlank()) append(rawPlot)
+            if (directors.isNotEmpty()) {
+                if (isNotEmpty()) append("\n\n")
+                append("Sutradara: ${directors.joinToString(", ")}")
+            }
+        }.ifBlank { null }
 
         val year = historyJson?.optInt("year")?.takeIf { it > 0 }
             ?: doc.selectFirst("span.year")?.text()?.trim()?.toIntOrNull()
@@ -266,12 +282,64 @@ class LK21 : MainAPI() {
         val durationMinutes = parseDurationMinutes(historyJson?.optString("runtime"))
             ?: doc.select(".info-tag span").firstNotNullOfOrNull { parseDurationMinutes(it.text()) }
 
-        val tags = doc.select("main a[href*='/genre/'], .meta-info a[href*='/genre/'], .tag-list a[href*='/genre/']")
+        // Genre + Negara + Info Tambahan (Rating Usia, Kualitas, Resolusi) di Tags
+        val genres = doc.select("main a[href*='/genre/'], .meta-info a[href*='/genre/'], .tag-list a[href*='/genre/']")
             .map { it.text().trim() }
+            .filter { it.isNotBlank() }
             .distinct()
+
+        val countries = doc.select(".tag-list a[href*='/country/'], div.detail a[href*='/country/']")
+            .map { it.text().trim() }
+            .filter { it.isNotBlank() }
+            .distinct()
+
+        val extraInfoTags = doc.select(".info-tag span")
+            .map { it.text().trim() }
+            .filter { text ->
+                val lower = text.lowercase()
+                text.isNotBlank() &&
+                    parseDurationMinutes(text) == null &&
+                    !Regex("""^\d{1,2}\.\d{1,2}\.\d{4}$""").matches(text) &&
+                    lower != "ongoing" &&
+                    lower != "complete" &&
+                    lower != "completed" &&
+                    lower != "tamat"
+            }
+            .distinct()
+
+        val tags = (genres + countries + extraInfoTags).distinct()
 
         val score = historyJson?.optDouble("rating")?.takeIf { !it.isNaN() && it > 0.0 }
             ?: doc.selectFirst("[itemprop=ratingValue], .rating-number")?.text()?.toDoubleOrNull()
+
+        // Trailer YouTube (Movie & Series)
+        val rawTrailer = doc.selectFirst("a.yt-lightbox")?.attr("href")?.ifBlank { null }
+            ?: doc.selectFirst("div.trailer-series iframe, iframe[src*='youtube.com/embed']")?.attr("src")?.ifBlank { null }
+        val trailerUrl = rawTrailer?.let {
+            if (it.contains("youtube.com/embed/")) {
+                val vid = it.substringAfter("youtube.com/embed/").substringBefore("?").substringBefore("/")
+                if (vid.isNotBlank()) "https://www.youtube.com/watch?v=$vid" else it
+            } else it
+        }
+
+        // Daftar Pemeran (Actors)
+        val actors = doc.select("div.detail a[href*='/artist/']")
+            .map { it.text().trim() }
+            .filter { it.isNotBlank() }
+            .distinct()
+
+        // Status Series (Ongoing / Completed)
+        val infoTagsLower = doc.select(".info-tag span").map { it.text().trim().lowercase() }
+        val showStatus = when {
+            infoTagsLower.any { it.contains("ongoing") } -> ShowStatus.Ongoing
+            infoTagsLower.any { it.contains("complete") || it.contains("tamat") } -> ShowStatus.Completed
+            else -> null
+        }
+
+        // Rekomendasi (Movie Terkait / Series Terkait)
+        val recommendations = doc.select(".mob-related-series article, .mob-related-video article")
+            .mapNotNull { toSearchResponse(it) }
+            .distinctBy { it.url }
 
         val seasonDataStr = doc.selectFirst("script#season-data")?.data()
         val episodes = mutableListOf<Episode>()
@@ -307,7 +375,11 @@ class LK21 : MainAPI() {
                 this.plot = plot
                 this.year = year
                 this.tags = tags
+                this.showStatus = showStatus
+                this.recommendations = recommendations
                 score?.let { this.score = Score.from10(it) }
+                if (actors.isNotEmpty()) addActors(actors)
+                addTrailer(trailerUrl)
             }
         } else {
             newMovieLoadResponse(title, url, TvType.Movie, url) {
@@ -316,7 +388,10 @@ class LK21 : MainAPI() {
                 this.year = year
                 this.duration = durationMinutes
                 this.tags = tags
+                this.recommendations = recommendations
                 score?.let { this.score = Score.from10(it) }
+                if (actors.isNotEmpty()) addActors(actors)
+                addTrailer(trailerUrl)
             }
         }
     }
