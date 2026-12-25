@@ -268,8 +268,8 @@ class LK21 : MainAPI() {
         val plot = buildString {
             if (!rawPlot.isNullOrBlank()) append(rawPlot)
             if (directors.isNotEmpty()) {
-                if (isNotEmpty()) append("\u2028\u2028")
-                append("Sutradara: ${directors.joinToString(", ")}")
+                if (isNotEmpty()) append(" ")
+                append("[Sutradara: ${directors.joinToString(", ")}]")
             }
         }.ifBlank { null }
 
@@ -539,8 +539,6 @@ class LK21 : MainAPI() {
                 if (srcUrl.isBlank() || !srcUrl.startsWith("http")) continue
                 val type = srcObj.optString("type").trim()
                 val q = when {
-                    type.contains("2160") || type.contains("4k", ignoreCase = true) -> Qualities.P2160.value
-                    type.contains("1440") -> Qualities.P1440.value
                     type.contains("1080") -> Qualities.P1080.value
                     type.contains("720") -> Qualities.P720.value
                     type.contains("480") -> Qualities.P480.value
