@@ -294,6 +294,7 @@ class LK21 : MainAPI() {
                             this.name = epTitle
                             this.season = sNum
                             this.episode = epNum
+                            this.posterUrl = poster
                         })
                     }
                 }
