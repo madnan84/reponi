@@ -1,0 +1,22 @@
+[
+    {
+        "iconUrl": "https://www.google.com/s2/favicons?domain=https://tv9.nontondrama.my&sz=%size%",
+        "fileHash": "sha256-ef420d7af3ecd5acfcc53716ce7f26c116adfcc91586895a0273986c1924f270",
+        "apiVersion": 1,
+        "repositoryUrl": "https://github.com/madnan84/reponi",
+        "fileSize": 47408,
+        "status": 1,
+        "language": "id",
+        "authors": [
+            "madnan84"
+        ],
+        "tvTypes": [
+            "TvSeries",
+            "Movie"
+        ],
+        "version": 9,
+        "internalName": "LK21",
+        "url": "https://raw.githubusercontent.com/madnan84/reponi/builds/LK21.cs3",
+        "name": "LK21"
+    }
+]

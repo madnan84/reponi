@@ -1,0 +1,8 @@
+{
+  "name": "Reponi",
+  "description": "Reponi CloudStream Repository",
+  "manifestVersion": 1,
+  "pluginLists": [
+    "https://raw.githubusercontent.com/madnan84/reponi/builds/plugins.json"
+  ]
+}
