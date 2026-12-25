@@ -33,7 +33,6 @@ class LK21 : MainAPI() {
         "$seriesUrl/top-series-today" to "Series Unggulan",
         "$seriesUrl/latest" to "Series Update",
         "$movieUrl/populer" to "Top Bulan Ini",
-        "$movieUrl/rekomendasi-film-pintar" to "Rekomendasi Untukmu",
         "$movieUrl/nonton-bareng-keluarga" to "Nonton Bareng Keluarga",
         "$movieUrl/genre/action" to "Action Terbaru",
         "$movieUrl/maraton-drakor" to "Maraton Drakor",
@@ -574,16 +573,16 @@ class LK21 : MainAPI() {
             } else emptyList()
         }
 
-        // Urutan prioritas: PlayCDN (P2P) -> CAST -> Hydrax -> Lainnya
+        // Urutan prioritas: PlayCDN (P2P) -> Hydrax -> CAST -> Lainnya
         val sortedPlayerList = playerList.sortedBy { (name, url) ->
             when {
                 name.contains("p2p", ignoreCase = true) ||
                     name.contains("playcdn", ignoreCase = true) ||
                     url.contains("/p2p/", ignoreCase = true) -> 0
-                name.contains("cast", ignoreCase = true) ||
-                    url.contains("/cast/", ignoreCase = true) -> 1
                 name.contains("hydrax", ignoreCase = true) ||
-                    url.contains("/hydrax/", ignoreCase = true) -> 2
+                    url.contains("/hydrax/", ignoreCase = true) -> 1
+                name.contains("cast", ignoreCase = true) ||
+                    url.contains("/cast/", ignoreCase = true) -> 2
                 else -> 3
             }
         }
@@ -657,12 +656,12 @@ class LK21 : MainAPI() {
                                 }
                                 foundAny = true
                             }
-                        } else if (host.equals("cast", ignoreCase = true) || serverName.equals("cast", ignoreCase = true)) {
-                            if (extractCast(embedUrl, playerUrl, subtitleCallback, callback)) {
-                                foundAny = true
-                            }
                         } else if (host.equals("hydrax", ignoreCase = true) || embedUrl.contains("abyssplayer") || embedUrl.contains("playhydrax")) {
                             if (extractHydrax(embedUrl, playerUrl, subtitleCallback, callback)) {
+                                foundAny = true
+                            }
+                        } else if (host.equals("cast", ignoreCase = true) || serverName.equals("cast", ignoreCase = true)) {
+                            if (extractCast(embedUrl, playerUrl, subtitleCallback, callback)) {
                                 foundAny = true
                             }
                         } else {
