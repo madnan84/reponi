@@ -734,21 +734,39 @@ class LK21 : MainAPI() {
             callback(link)
         }
 
-        val activeExtractors: List<ExtractorApi> = listOf(
-            P2PExtractor(),
-            CastExtractor(),
-            AbyssplayerExtractor()
-        )
-        for (target in candidateUrls) {
+        val p2pExtractor = P2PExtractor()
+        val castExtractor = CastExtractor()
+        val hydraxExtractor = AbyssplayerExtractor()
+
+        val targets = if (candidateUrls.isEmpty()) listOf(cleanData) else candidateUrls.toList()
+        for (target in targets) {
             if (isJunkLink(target)) continue
+
+            // 1. Jalur P2P
+            runCatching {
+                p2pExtractor.getUrl(target, cleanData, subtitleCallback, wrappedCallback)
+            }.onFailure { Log.w("LK21", "P2P failed for $target", it) }
+
+            // 2. Jalur CAST
+            runCatching {
+                castExtractor.getUrl(target, cleanData, subtitleCallback, wrappedCallback)
+            }.onFailure { Log.w("LK21", "CAST failed for $target", it) }
+
+            // 3. Jalur HYDRAX
+            runCatching {
+                hydraxExtractor.getUrl(target, cleanData, subtitleCallback, wrappedCallback)
+            }.onFailure { Log.w("LK21", "HYDRAX failed for $target", it) }
+
+            // Extractor internal tambahan / fallback umum
             val internal = resolveInternalExtractor(target)
             if (internal != null) {
-                runCatching { internal.getUrl(target, cleanData, subtitleCallback, wrappedCallback) }
+                runCatching {
+                    internal.getUrl(target, cleanData, subtitleCallback, wrappedCallback)
+                }.onFailure { Log.w("LK21", "Internal ${internal.name} failed for $target", it) }
             }
-            for (ext in activeExtractors) {
-                runCatching { ext.getUrl(target, cleanData, subtitleCallback, wrappedCallback) }
+            runCatching {
+                loadExtractor(target, cleanData, subtitleCallback, wrappedCallback)
             }
-            runCatching { loadExtractor(target, cleanData, subtitleCallback, wrappedCallback) }
         }
 
         return emitted

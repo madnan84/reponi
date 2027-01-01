@@ -645,8 +645,7 @@ open class AbyssplayerExtractor : ExtractorApi() {
                     this.quality = qVal
                     this.headers = mapOf(
                         "User-Agent" to XR_USER_AGENT,
-                        "Referer" to url,
-                        "Origin" to mainUrl
+                        "Referer" to url
                     )
                 }
             )
