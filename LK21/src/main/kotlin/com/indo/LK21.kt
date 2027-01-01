@@ -688,12 +688,18 @@ class LK21 : MainAPI() {
         }
 
         doc?.let { d ->
-            d.select("iframe[src], iframe[data-src], iframe[data-litespeed-src], source[src], video[src]").forEach { el ->
-                val raw = listOf("src", "data-src", "data-litespeed-src")
+            d.select("iframe[src], iframe[data-src], iframe[data-litespeed-src], source[src], video[src], [data-embed], [data-iframe], [data-video], [data-url]").forEach { el ->
+                val raw = listOf("src", "data-src", "data-litespeed-src", "data-embed", "data-iframe", "data-video", "data-url")
                     .map { el.attr(it).trim() }
                     .firstOrNull { it.isNotBlank() }
                 if (!raw.isNullOrBlank()) {
                     candidateUrls.add(normalizeXrUrl(raw, cleanData))
+                }
+            }
+            d.select("a[href]").forEach { a ->
+                val href = a.attr("href").trim()
+                if (isKnownEmbedHost(href)) {
+                    candidateUrls.add(normalizeXrUrl(href, cleanData))
                 }
             }
             d.select("#playeroptionsul li[data-post][data-nume][data-type], .dooplay_player_option[data-post][data-nume][data-type], .player-option[data-post][data-nume][data-type]").forEach { el ->

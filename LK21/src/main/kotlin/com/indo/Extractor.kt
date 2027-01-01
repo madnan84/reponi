@@ -456,22 +456,57 @@ open class ByseExtractor : ExtractorApi() {
             }
         }
 
-        val sources = decryptedJson.optJSONArray("sources") ?: return
-        for (i in 0 until sources.length()) {
-            val srcObj = sources.optJSONObject(i) ?: continue
-            val qHint = srcObj.optString("label").ifBlank { srcObj.optString("quality") }
-            val candidates = listOf("url", "backup_url", "spare_url")
-                .mapNotNull { srcObj.optString(it).takeIf(String::isNotBlank) }
-                .map { normalizeXrUrl(it, playbackUrl) }
-                .distinct()
-            val chosenUrl = selectWorkingStreamUrl(candidates, finalUrl) ?: continue
-            emitExtractorLink(
-                sourceName = name,
-                rawUrl = chosenUrl,
-                referer = finalUrl,
-                callback = callback,
-                qualityHint = qHint
-            )
+        val sources = decryptedJson.optJSONArray("sources")
+        var emittedFromApi = false
+        if (sources != null) {
+            for (i in 0 until sources.length()) {
+                val srcObj = sources.optJSONObject(i) ?: continue
+                val qHint = srcObj.optString("label").ifBlank { srcObj.optString("quality") }
+                val candidates = listOf("url", "backup_url", "spare_url")
+                    .mapNotNull { srcObj.optString(it).takeIf(String::isNotBlank) }
+                    .map { normalizeXrUrl(it, playbackUrl) }
+                    .distinct()
+                val chosenUrl = selectWorkingStreamUrl(candidates, finalUrl) ?: continue
+                emitExtractorLink(
+                    sourceName = name,
+                    rawUrl = chosenUrl,
+                    referer = finalUrl,
+                    callback = callback,
+                    qualityHint = qHint
+                )
+                emittedFromApi = true
+            }
+        }
+        if (!emittedFromApi) {
+            fallbackExtractFromHtml(html, finalUrl, subtitleCallback, callback)
+        }
+    }
+
+    private suspend fun fallbackExtractFromHtml(
+        html: String,
+        referer: String,
+        subtitleCallback: (SubtitleFile) -> Unit,
+        callback: (ExtractorLink) -> Unit
+    ) {
+        extractJsonVideoUrl(html)?.let {
+            emitExtractorLink(sourceName = name, rawUrl = it, referer = referer, callback = callback)
+            return
+        }
+        val playable = extractPlayableUrls(html)
+        if (playable.isNotEmpty()) {
+            playable.forEach { emitExtractorLink(sourceName = name, rawUrl = it, referer = referer, callback = callback) }
+            return
+        }
+        val iframeUrl = Jsoup.parse(html).selectFirst("iframe[src], iframe[data-src]")
+            ?.let { it.attr("src").ifBlank { it.attr("data-src") } }
+            ?.let { normalizeXrUrl(it, referer) }
+        if (!iframeUrl.isNullOrBlank()) {
+            val internal = resolveInternalExtractor(iframeUrl)
+            if (internal != null && internal !is ByseExtractor) {
+                internal.getUrl(iframeUrl, referer, subtitleCallback, callback)
+            } else {
+                loadExtractor(iframeUrl, referer, subtitleCallback, callback)
+            }
         }
     }
 }
@@ -518,7 +553,29 @@ open class AbyssplayerExtractor : ExtractorApi() {
         }.getOrNull() ?: return
 
         val datasB64 = html.substringAfter("const datas = " + '"', "").substringBefore('"')
-        if (datasB64.isBlank()) return
+        if (datasB64.isBlank()) {
+            extractJsonVideoUrl(html)?.let {
+                emitExtractorLink(sourceName = name, rawUrl = it, referer = url, callback = callback)
+                return
+            }
+            val playable = extractPlayableUrls(html)
+            if (playable.isNotEmpty()) {
+                playable.forEach { emitExtractorLink(sourceName = name, rawUrl = it, referer = url, callback = callback) }
+                return
+            }
+            val iframeUrl = Jsoup.parse(html).selectFirst("iframe[src], iframe[data-src]")
+                ?.let { it.attr("src").ifBlank { it.attr("data-src") } }
+                ?.let { normalizeXrUrl(it, url) }
+            if (!iframeUrl.isNullOrBlank()) {
+                val internal = resolveInternalExtractor(iframeUrl)
+                if (internal != null && internal !is AbyssplayerExtractor) {
+                    internal.getUrl(iframeUrl, url, subtitleCallback, callback)
+                } else {
+                    loadExtractor(iframeUrl, url, subtitleCallback, callback)
+                }
+            }
+            return
+        }
 
         val decodedBytes = runCatching { Base64.decode(datasB64, Base64.DEFAULT) }
             .getOrElse { java.util.Base64.getDecoder().decode(datasB64) }
