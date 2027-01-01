@@ -312,13 +312,13 @@ object ByseAttestationManager {
 
         val envJson = JSONObject()
             .put("wd", "false")
-            .put("gl", 0)
-            .put("pt", 0)
+            .put("gl", false)
+            .put("pt", false)
             .put("pf", "Win32")
             .put("ow", 1920)
             .put("oh", 1080)
-            .put("av", 1)
-            .put("sc", 1)
+            .put("av", true)
+            .put("sc", true)
 
         val clientJson = JSONObject()
             .put("user_agent", USER_AGENT)
@@ -364,7 +364,7 @@ object ByseAttestationManager {
         }.getOrNull() ?: return null
 
         if (attestResp.code !in 200..299) {
-            Log.d("LKXR", "Attest verify failed: code=${attestResp.code} origin=$origin")
+            Log.d("LKXR", "Attest verify failed: code=${attestResp.code} origin=$origin body=${attestResp.text.take(200)}")
             return null
         }
         val attestJson = runCatching { JSONObject(attestResp.text) }.getOrNull() ?: return null
@@ -955,6 +955,65 @@ open class P2PExtractor : LayarKacaHtmlExtractor() {
 class PlayerIframeExtractor : P2PExtractor() {
     override val name: String = "P2P"
     override val mainUrl: String = "https://playeriframe.sbs"
+}
+
+class Jeniusplay : LayarKacaHtmlExtractor() {
+    override val name: String = "Jeniusplay"
+    override val mainUrl: String = "https://jeniusplay.com"
+
+    override suspend fun getUrl(
+        url: String,
+        referer: String?,
+        subtitleCallback: (SubtitleFile) -> Unit,
+        callback: (ExtractorLink) -> Unit
+    ) {
+        super.getUrl(url, referer, subtitleCallback, callback)
+        val cleanUrl = url.replace(" ", "%20")
+        val hash = cleanUrl.substringAfter("data=", cleanUrl.substringAfterLast("/"))
+            .substringBefore("&")
+            .substringBefore("?")
+            .trim()
+        if (hash.isBlank()) return
+
+        val endpoints = listOf(
+            "$mainUrl/player/ajax.php?data=$hash&do=getVideo",
+            "$mainUrl/player/index.php?data=$hash&do=getVideo"
+        )
+        for (endpoint in endpoints) {
+            val text = runCatching {
+                app.post(
+                    url = endpoint,
+                    headers = buildHeaders(cleanUrl) + ("X-Requested-With" to "XMLHttpRequest"),
+                    referer = cleanUrl,
+                    data = mapOf("hash" to hash, "r" to (referer ?: "")),
+                    timeout = 15L
+                ).text.let(::cleanEscaped)
+            }.getOrNull().orEmpty()
+            if (text.isBlank()) continue
+
+            extractJsonVideoUrl(text)?.let { link ->
+                emitExtractorLink(name, normalizeUrl(link, endpoint), cleanUrl, callback)
+            }
+            extractPlayableUrls(text).forEach { link ->
+                emitExtractorLink(name, normalizeUrl(link, endpoint), cleanUrl, callback)
+            }
+        }
+    }
+}
+
+class Majorplay : LayarKacaHtmlExtractor() {
+    override val name: String = "Majorplay"
+    override val mainUrl: String = "https://majorplay.net"
+}
+
+class E2eMajorplay : LayarKacaHtmlExtractor() {
+    override val name: String = "Majorplay E2E"
+    override val mainUrl: String = "https://e2e.majorplay.net"
+}
+
+class M3u8Majorplay : LayarKacaHtmlExtractor() {
+    override val name: String = "Majorplay M3U8"
+    override val mainUrl: String = "https://m3u8.majorplay.net"
 }
 
 abstract class LayarKacaHtmlExtractor : ExtractorApi() {

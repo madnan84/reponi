@@ -21,5 +21,9 @@ class LayarKacaXRPlugin : Plugin() {
         registerExtractorAPI(Ntwwju5fbExtractor())
         registerExtractorAPI(EmturbovidExtractor())
         registerExtractorAPI(PlayerIframeExtractor())
+        registerExtractorAPI(Jeniusplay())
+        registerExtractorAPI(Majorplay())
+        registerExtractorAPI(E2eMajorplay())
+        registerExtractorAPI(M3u8Majorplay())
     }
 }
