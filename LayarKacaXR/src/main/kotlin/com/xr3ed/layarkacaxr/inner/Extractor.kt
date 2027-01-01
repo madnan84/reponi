@@ -1,6 +1,7 @@
 package com.xr3ed.layarkacaxr.inner
 
 import android.util.Base64
+import android.util.Log
 import com.lagradost.cloudstream3.SubtitleFile
 import com.lagradost.cloudstream3.app
 import com.lagradost.cloudstream3.newSubtitleFile
@@ -282,7 +283,10 @@ object ByseAttestationManager {
             )
         }.getOrNull() ?: return null
 
-        if (challengeResp.code !in 200..299) return null
+        if (challengeResp.code !in 200..299) {
+            Log.d("LKXR", "Attest challenge failed: code=${challengeResp.code} origin=$origin")
+            return null
+        }
         val challengeJson = runCatching { JSONObject(challengeResp.text) }.getOrNull() ?: return null
         val challengeId = challengeJson.optString("challenge_id")
         val nonce = challengeJson.optString("nonce")
@@ -359,7 +363,10 @@ object ByseAttestationManager {
             )
         }.getOrNull() ?: return null
 
-        if (attestResp.code !in 200..299) return null
+        if (attestResp.code !in 200..299) {
+            Log.d("LKXR", "Attest verify failed: code=${attestResp.code} origin=$origin")
+            return null
+        }
         val attestJson = runCatching { JSONObject(attestResp.text) }.getOrNull() ?: return null
         val token = attestJson.optString("token")
         if (token.isBlank()) return null
@@ -474,8 +481,8 @@ abstract class ByseExtractor : ExtractorApi() {
         }
 
         val videoId = finalUrl
-            .substringAfter("/e/", finalUrl)
-            .substringAfter("/t/", finalUrl)
+            .substringAfter("/e/")
+            .substringAfter("/t/")
             .substringAfterLast("/")
             .substringBefore("?")
             .substringBefore("&")
@@ -521,7 +528,10 @@ abstract class ByseExtractor : ExtractorApi() {
             )
         }.getOrNull()
 
-        var att = ByseAttestationManager.getOrCreate(baseOrigin, finalUrl) ?: return
+        var att = ByseAttestationManager.getOrCreate(baseOrigin, finalUrl) ?: run {
+            Log.d("LKXR", "Byse[$name]: attestation null for $baseOrigin")
+            return
+        }
         var captchaResp = postApi(captchaUrl, JSONObject().put("fingerprint", fingerprintJson(att)), att)
             ?: return
 
@@ -544,21 +554,30 @@ abstract class ByseExtractor : ExtractorApi() {
                 ?: return
         }
 
-        if (captchaResp.code !in 200..299) return
+        if (captchaResp.code !in 200..299) {
+            Log.d("LKXR", "Byse[$name]: captcha failed code=${captchaResp.code} url=$finalUrl")
+            return
+        }
         val captchaJson = runCatching { JSONObject(captchaResp.text) }.getOrNull() ?: return
         val powNonce = captchaJson.optString("pow_nonce")
         val powDifficulty = captchaJson.optInt("pow_difficulty", 0)
         val powToken = captchaJson.optString("pow_token")
         if (powNonce.isBlank() || powDifficulty <= 0 || powToken.isBlank()) return
 
-        val solution = ByseCrypto.solvePow(powNonce, powDifficulty) ?: return
+        val solution = ByseCrypto.solvePow(powNonce, powDifficulty) ?: run {
+            Log.d("LKXR", "Byse[$name]: PoW timeout diff=$powDifficulty")
+            return
+        }
         val verifyBody = JSONObject()
             .put("pow_token", powToken)
             .put("solution", solution)
             .put("fingerprint", fingerprintJson(att))
 
         val verifyResp = postApi(verifyUrl, verifyBody, att) ?: return
-        if (verifyResp.code !in 200..299) return
+        if (verifyResp.code !in 200..299) {
+            Log.d("LKXR", "Byse[$name]: verify failed code=${verifyResp.code}")
+            return
+        }
         val verifyJson = runCatching { JSONObject(verifyResp.text) }.getOrNull() ?: return
         if (verifyJson.optString("status") != "ok") return
         val captchaToken = verifyJson.optString("token")
@@ -571,7 +590,10 @@ abstract class ByseExtractor : ExtractorApi() {
             extraHeaders = mapOf("X-Captcha-Token" to captchaToken)
         ) ?: return
 
-        if (playbackResp.code !in 200..299) return
+        if (playbackResp.code !in 200..299) {
+            Log.d("LKXR", "Byse[$name]: playback failed code=${playbackResp.code}")
+            return
+        }
         val playbackObj = runCatching { JSONObject(playbackResp.text) }.getOrNull()
             ?.optJSONObject("playback") ?: return
 
@@ -637,6 +659,11 @@ open class CastExtractor : ByseExtractor() {
 class TurbovidhlsExtractor : ByseExtractor() {
     override val name: String = "TURBOVIP"
     override val mainUrl: String = "https://turbovidhls.com"
+}
+
+class EmturbovidExtractor : ByseExtractor() {
+    override val name: String = "TURBOVIP"
+    override val mainUrl: String = "https://emturbovid.com"
 }
 
 class F16Extractor : ByseExtractor() {
@@ -798,6 +825,7 @@ class VideonodeExtractor : ExtractorApi() {
         }.getOrNull().orEmpty()
 
         val embedUrl = runCatching { JSONObject(apiRespText).optString("embedUrl") }.getOrNull().orEmpty()
+        Log.d("LKXR", "Videonode host=$host id=$id -> embedUrl=$embedUrl")
         if (embedUrl.isBlank()) return
 
         val targetExtractor: ExtractorApi? = when {
@@ -922,6 +950,11 @@ open class P2PExtractor : LayarKacaHtmlExtractor() {
             emitExtractorLink(name, normalizeUrl(link, apiUrl), apiHost, callback)
         }
     }
+}
+
+class PlayerIframeExtractor : P2PExtractor() {
+    override val name: String = "P2P"
+    override val mainUrl: String = "https://playeriframe.sbs"
 }
 
 abstract class LayarKacaHtmlExtractor : ExtractorApi() {
@@ -1224,12 +1257,14 @@ internal suspend fun emitExtractorLink(
 
 internal fun resolveInternalExtractor(url: String): ExtractorApi? = when {
     url.contains("abyssplayer.com", true) || url.contains("abyss.to", true) -> AbyssplayerExtractor()
+    url.contains("emturbovid.com", true) -> EmturbovidExtractor()
     url.contains("turbovidhls.com", true) -> TurbovidhlsExtractor()
     url.contains("f16px.com", true) -> F16Extractor()
     url.contains("gn1r5n.org", true) -> Gn1r5nExtractor()
     url.contains("mfw09.org", true) -> CastExtractor()
     url.contains("ntwwju5fb.org", true) -> Ntwwju5fbExtractor()
     url.contains("videonode.de", true) -> VideonodeExtractor()
+    url.contains("playeriframe.sbs", true) -> PlayerIframeExtractor()
     url.contains("playcdn.de", true) -> P2PExtractor()
     else -> null
 }

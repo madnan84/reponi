@@ -1,5 +1,6 @@
 package com.xr3ed.layarkacaxr.inner
 
+import android.util.Log
 import com.lagradost.cloudstream3.*
 import com.lagradost.cloudstream3.LoadResponse.Companion.addActors
 import com.lagradost.cloudstream3.LoadResponse.Companion.addImdbId
@@ -423,7 +424,7 @@ class LayarKacaXR : MainAPI() {
                 this.duration = duration
                 this.score = score
                 this.recommendations = recommendations
-                if (!tmdb?.actors.isNullOrEmpty()) this.actors = tmdb?.actors
+                if (!tmdb?.actors.isNullOrEmpty()) this.actors = tmdb.actors
                 else if (distinctActors.isNotEmpty()) addActors(distinctActors)
                 addTrailer(trailer)
                 addImdbId(imdbId)
@@ -440,7 +441,7 @@ class LayarKacaXR : MainAPI() {
                 this.duration = duration
                 this.score = score
                 this.recommendations = recommendations
-                if (!tmdb?.actors.isNullOrEmpty()) this.actors = tmdb?.actors
+                if (!tmdb?.actors.isNullOrEmpty()) this.actors = tmdb.actors
                 else if (distinctActors.isNotEmpty()) addActors(distinctActors)
                 addTrailer(trailer)
                 addImdbId(imdbId)
@@ -605,6 +606,7 @@ class LayarKacaXR : MainAPI() {
             .distinctBy { canonicalEmbedKey(it) }
             .take(12)
 
+        Log.d("LKXR", "loadLinks embeds(${embeds.size}): $embeds")
         embeds.amap { embed ->
             val before = synchronized(collected) { collected.size }
             runCatching {
