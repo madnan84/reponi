@@ -498,6 +498,16 @@ open class ByseExtractor : ExtractorApi() {
         subtitleCallback: (SubtitleFile) -> Unit,
         callback: (ExtractorLink) -> Unit
     ) {
+        Log.w("LK21_CAST", "Fallback HTML/JSON for $name referer=$referer")
+        val regexSources = Regex("""["']?(?:file|src|url|hls_url|stream_url)["']?\s*[:=]\s*["'](https?://[^"'\s<>]+(?:\.m3u8|\.mp4)[^"'\s<>]*)["']""", RegexOption.IGNORE_CASE)
+            .findAll(cleanEscaped(html))
+            .map { it.groupValues[1] }
+            .distinct()
+            .toList()
+        if (regexSources.isNotEmpty()) {
+            regexSources.forEach { emitExtractorLink(sourceName = name, rawUrl = it, referer = referer, callback = callback) }
+            return
+        }
         extractJsonVideoUrl(html)?.let {
             emitExtractorLink(sourceName = name, rawUrl = it, referer = referer, callback = callback)
             return

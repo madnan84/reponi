@@ -729,9 +729,13 @@ class LK21 : MainAPI() {
         }
 
         var emitted = false
+        val seenLinks = linkedSetOf<String>()
         val wrappedCallback: (ExtractorLink) -> Unit = { link ->
-            emitted = true
-            callback(link)
+            val key = "${link.name}|${link.url}"
+            if (seenLinks.add(key)) {
+                emitted = true
+                callback(link)
+            }
         }
 
         val p2pExtractor = P2PExtractor()
