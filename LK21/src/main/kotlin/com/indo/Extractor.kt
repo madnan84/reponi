@@ -481,22 +481,22 @@ open class CastExtractor : ByseExtractor() {
     override val mainUrl: String = "https://mfw09.org"
 }
 
-class TurbovidhlsExtractor : ByseExtractor() {
+open class TurbovidhlsExtractor : ByseExtractor() {
     override val name: String = "TURBOVIP"
     override val mainUrl: String = "https://turbovidhls.com"
 }
 
-class F16Extractor : ByseExtractor() {
+open class F16Extractor : ByseExtractor() {
     override val name: String = "F16"
     override val mainUrl: String = "https://f16px.com"
 }
 
-class Gn1r5nExtractor : ByseExtractor() {
+open class Gn1r5nExtractor : ByseExtractor() {
     override val name: String = "Gn1r5n"
     override val mainUrl: String = "https://gn1r5n.org"
 }
 
-class Ntwwju5fbExtractor : ByseExtractor() {
+open class Ntwwju5fbExtractor : ByseExtractor() {
     override val name: String = "Ntwwju5fb"
     override val mainUrl: String = "https://ntwwju5fb.org"
 }
