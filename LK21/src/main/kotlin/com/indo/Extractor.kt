@@ -11,7 +11,6 @@ import com.lagradost.cloudstream3.utils.Qualities
 import com.lagradost.cloudstream3.utils.getQualityFromName
 import com.lagradost.cloudstream3.utils.loadExtractor
 import com.lagradost.cloudstream3.utils.newExtractorLink
-import com.lagradost.cloudstream3.utils.newSubtitleFile
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.RequestBody.Companion.toRequestBody
 import org.json.JSONObject
@@ -27,7 +26,7 @@ import javax.crypto.spec.SecretKeySpec
 private const val XR_USER_AGENT =
     "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/137.0.0.0 Safari/537.36"
 
-private data class XrVariant(
+internal data class XrVariant(
     val url: String,
     val resolutionLabel: String,
     val qualityValue: Int,
@@ -95,7 +94,7 @@ object ByseCrypto {
 }
 
 internal fun cleanEscaped(raw: String): String = raw
-    .replace("\/", "/")
+    .replace("""\/""", "/")
     .replace("\u0026", "&")
     .replace("&amp;", "&")
     .trim()
@@ -157,7 +156,7 @@ internal fun detectResolutionLabel(url: String, hint: String? = null): Pair<Stri
     val combined = "${hint.orEmpty()} $url".lowercase()
     return when {
         combined.contains("2160") || combined.contains("4k") -> "2160p" to Qualities.P2160.value
-        combined.contains("1440") || combined.contains("2k") -> "1440p" to Qualities.P1440.value
+        combined.contains("1440") || combined.contains("2k") -> "1440p" to Qualities.P1080.value
         combined.contains("1080") || combined.contains("fhd") -> "1080p" to Qualities.P1080.value
         combined.contains("720") || combined.contains("hd") -> "720p" to Qualities.P720.value
         combined.contains("480") -> "480p" to Qualities.P480.value
@@ -201,7 +200,7 @@ internal suspend fun expandVideoVariants(
             val h = height.toIntOrNull() ?: 0
             val q = when {
                 h >= 2160 -> Qualities.P2160.value
-                h >= 1440 -> Qualities.P1440.value
+                h >= 1440 -> Qualities.P1080.value
                 h >= 1080 -> Qualities.P1080.value
                 h >= 720 -> Qualities.P720.value
                 h >= 480 -> Qualities.P480.value
@@ -361,11 +360,16 @@ open class ByseExtractor : ExtractorApi() {
                 "X-Embed-Origin" to embedOrigin,
                 "X-Embed-Referer" to embedReferer
             ) + extraHeaders
+            val cookieHeader = att.cookies.entries.joinToString("; ") { "${it.key}=${it.value}" }
+            val headersWithCookies = if (cookieHeader.isNotBlank()) {
+                reqHeaders + ("Cookie" to cookieHeader)
+            } else {
+                reqHeaders
+            }
             app.post(
                 url = endpoint,
-                headers = reqHeaders,
+                headers = headersWithCookies,
                 referer = finalUrl,
-                cookies = att.cookies,
                 requestBody = body.toString().toRequestBody(jsonType),
                 timeout = 15L
             )
@@ -448,7 +452,7 @@ open class ByseExtractor : ExtractorApi() {
                 val subUrl = track.optString("url")
                 if (subUrl.isBlank()) continue
                 val label = track.optString("title").ifBlank { track.optString("language") }.ifBlank { "Subtitle" }
-                subtitleCallback(newSubtitleFile(label, normalizeXrUrl(subUrl, finalUrl)))
+                subtitleCallback(SubtitleFile(lang = label, url = normalizeXrUrl(subUrl, finalUrl)))
             }
         }
 
@@ -513,7 +517,7 @@ open class AbyssplayerExtractor : ExtractorApi() {
             app.get(url, headers = buildXrHeaders(ref), referer = ref, timeout = 15L).text
         }.getOrNull() ?: return
 
-        val datasB64 = html.substringAfter("const datas = "", "").substringBefore(""")
+        val datasB64 = html.substringAfter("const datas = " + '"', "").substringBefore('"')
         if (datasB64.isBlank()) return
 
         val decodedBytes = runCatching { Base64.decode(datasB64, Base64.DEFAULT) }
@@ -763,7 +767,7 @@ abstract class LayarKacaHtmlExtractor : ExtractorApi() {
 // Alias kompatibilitas dengan LK21Plugin.kt lama
 class Lk21TurboExtractor : TurbovidhlsExtractor()
 class PlayCdnP2PExtractor : P2PExtractor()
-class HowNetworkExtractor : P2PExtractor() {
+open class HowNetworkExtractor : P2PExtractor() {
     override val mainUrl: String = "https://cloud.hownetwork.xyz"
 }
 class AbyssExtractor : AbyssplayerExtractor()
