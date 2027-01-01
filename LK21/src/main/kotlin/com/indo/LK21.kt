@@ -733,20 +733,21 @@ class LK21 : MainAPI() {
             callback(link)
         }
 
+        val activeExtractors: List<ExtractorApi> = listOf(
+            P2PExtractor(),
+            CastExtractor(),
+            AbyssplayerExtractor()
+        )
         for (target in candidateUrls) {
             if (isJunkLink(target)) continue
             val internal = resolveInternalExtractor(target)
-            val ok = runCatching {
-                if (internal != null) {
-                    internal.getUrl(target, cleanData, subtitleCallback, wrappedCallback)
-                    true
-                } else {
-                    loadExtractor(target, cleanData, subtitleCallback, wrappedCallback)
-                }
-            }.getOrDefault(false)
-            if (ok && emitted) {
-                // Tetap lanjutkan memindai kandidat lain agar semua jalur (P2P / CAST / HYDRAX) dan resolusinya terkumpul
+            if (internal != null) {
+                runCatching { internal.getUrl(target, cleanData, subtitleCallback, wrappedCallback) }
             }
+            for (ext in activeExtractors) {
+                runCatching { ext.getUrl(target, cleanData, subtitleCallback, wrappedCallback) }
+            }
+            runCatching { loadExtractor(target, cleanData, subtitleCallback, wrappedCallback) }
         }
 
         return emitted

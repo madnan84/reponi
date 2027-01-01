@@ -256,7 +256,7 @@ internal suspend fun emitExtractorLink(
     val variants = expandVideoVariants(rawUrl, referer, qualityHint)
     if (variants.isEmpty()) return
 
-    val headers = buildXrHeaders(referer)
+    val baseHeaders = buildXrHeaders(referer)
     for (variant in variants) {
         val qValue = qualityOverride ?: variant.qualityValue
         val label = displayNameOverride?.takeIf { it.isNotBlank() }?.let {
@@ -264,11 +264,21 @@ internal suspend fun emitExtractorLink(
         } ?: "$normalizedSource ${variant.resolutionLabel}"
 
         val type = if (variant.isM3u8) ExtractorLinkType.M3U8 else ExtractorLinkType.VIDEO
+        val linkReferer = if (normalizedSource == "HYDRAX") "https://abyssplayer.com/" else referer
+        val linkHeaders = if (normalizedSource == "HYDRAX") {
+            mapOf(
+                "User-Agent" to XR_USER_AGENT,
+                "Referer" to linkReferer,
+                "Origin" to "https://abyssplayer.com"
+            )
+        } else {
+            baseHeaders
+        }
         callback(
             newExtractorLink(normalizedSource, label, variant.url, type) {
-                this.referer = referer
+                this.referer = linkReferer
                 this.quality = qValue
-                this.headers = headers
+                this.headers = linkHeaders
             }
         )
     }
@@ -627,12 +637,18 @@ open class AbyssplayerExtractor : ExtractorApi() {
             val b64Second = encodeBase64NoWrapNoPad(b64First.toByteArray(StandardCharsets.US_ASCII))
             val finalUrl = "https://$domain/sora/$size/$b64Second"
 
-            emitExtractorLink(
-                sourceName = name,
-                rawUrl = finalUrl,
-                referer = url,
-                callback = callback,
-                qualityHint = labelHint
+            val (resLabel, qVal) = detectResolutionLabel(finalUrl, labelHint)
+            val displayLabel = if (resLabel == "AUTO") "HYDRAX" else "HYDRAX $resLabel"
+            callback(
+                newExtractorLink("HYDRAX", displayLabel, finalUrl, ExtractorLinkType.VIDEO) {
+                    this.referer = url
+                    this.quality = qVal
+                    this.headers = mapOf(
+                        "User-Agent" to XR_USER_AGENT,
+                        "Referer" to url,
+                        "Origin" to mainUrl
+                    )
+                }
             )
         }
     }
