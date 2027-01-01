@@ -1,4 +1,4 @@
-version = 1
+version = 2
 
 cloudstream {
     description = "LayarKacaXR (LK21 & NontonDrama) dengan extractor P2P, CAST, HYDRAX, dan TURBOVIP"
