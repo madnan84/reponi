@@ -890,7 +890,7 @@ class LayarKacaXR : MainAPI() {
     }
 
     private fun Element.toSearchResult(baseUrl: String): SearchResponse? {
-        val linkEl = if (is("a[href]")) this else selectFirst(
+        val linkEl = if (`is`("a[href]")) this else selectFirst(
             "h3.poster-title a[href], h3 a[href], .poster-title a[href], .title a[href], a[href]:has(img), a[href]"
         ) ?: return null
 
