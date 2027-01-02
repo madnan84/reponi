@@ -1,0 +1,24 @@
+[
+    {
+        "iconUrl": "https://www.google.com/s2/favicons?domain=tv14.lk21official.cc&sz=%size%",
+        "fileHash": "sha256-6efc89af09534b099e4dcdfd3dce4aa3cab3ea46c425ae72a9c9f5a3d7f39667",
+        "apiVersion": 1,
+        "repositoryUrl": "https://github.com/madnan84/reponi",
+        "fileSize": 132517,
+        "status": 1,
+        "language": "id",
+        "authors": [
+            "madnan84"
+        ],
+        "tvTypes": [
+            "Movie",
+            "TvSeries",
+            "AsianDrama"
+        ],
+        "version": 10,
+        "internalName": "LayarKacaXR",
+        "description": "LayarKacaXR (LK21 & NontonDrama) dengan extractor P2P, CAST, HYDRAX, dan TURBOVIP",
+        "url": "https://raw.githubusercontent.com/madnan84/reponi/builds/LayarKacaXR.cs3",
+        "name": "LayarKacaXR"
+    }
+]
