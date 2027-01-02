@@ -44,9 +44,9 @@ class LayarKacaXR : MainAPI() {
     private var cachedSeriesTime: Long = 0L
 
     override val mainPage = mainPageOf(
-        "$mainUrl/top-movie-today/page/" to "KONTEN UNGGULAN",
-        "$seriesUrl/top-series-today/page/" to "SERIES UNGGULAN",
+        "$mainUrl/top-movie-today/page/" to "FILM UNGGULAN",
         "$mainUrl/latest/page/" to "Film Terbaru",
+        "$seriesUrl/top-series-today/page/" to "SERIES UNGGULAN",
         "$seriesUrl/latest-series/page/" to "SERIES UPDATE",
         "$mainUrl/populer/page/" to "TOP BULAN INI",
         "$mainUrl/rekomendasi-film-pintar/page/" to "Rekomendasi Untukmu",
